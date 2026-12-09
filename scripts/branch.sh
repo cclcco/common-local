@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start a new branch from the latest main.
+# Start a new branch from the latest dev.
 # Usage: bash scripts/branch.sh feature/claim-flow
 set -euo pipefail
 
