@@ -1,19 +1,22 @@
-'use client'
+"use client";
 // app/page.tsx — Common Local coming soon page
 // Wire the TODO line to Supabase when ready
 
 export default function LandingPage() {
   function handleSubmit() {
-    const input = document.getElementById('email') as HTMLInputElement
-    if (!input?.value || !input.value.includes('@')) { input?.focus(); return }
-    const row = document.getElementById('form-row')
-    const success = document.getElementById('form-success')
-    const note = document.getElementById('form-note')
-    if (row) row.style.display = 'none'
-    if (success) success.style.display = 'block'
-    if (note) note.style.display = 'none'
+    const input = document.getElementById("email") as HTMLInputElement;
+    if (!input?.value || !input.value.includes("@")) {
+      input?.focus();
+      return;
+    }
+    const row = document.getElementById("form-row");
+    const success = document.getElementById("form-success");
+    const note = document.getElementById("form-note");
+    if (row) row.style.display = "none";
+    if (success) success.style.display = "block";
+    if (note) note.style.display = "none";
     // TODO: await supabase.from('waitlist').insert({ email: input.value })
-    console.log('Email captured:', input.value)
+    console.log("Email captured:", input.value);
   }
 
   return (
@@ -65,32 +68,46 @@ export default function LandingPage() {
           </div>
 
           <h1 className="cl-headline">
-            Something<br /><em>good</em><br />is coming.
+            Something
+            <br />
+            <em>good</em>
+            <br />
+            is coming.
           </h1>
 
           <p className="cl-sub">Port Hedland · South Hedland · Wedgefield</p>
 
           <div className="cl-form-wrap">
-            <label className="cl-form-label" htmlFor="email">Be the first to know</label>
+            <label className="cl-form-label" htmlFor="email">
+              Be the first to know
+            </label>
             <div className="cl-form-row" id="form-row">
               <input
                 className="cl-form-input"
                 type="email"
                 id="email"
                 placeholder="your@email.com.au"
-                onKeyDown={(e) => { if (e.key === 'Enter') handleSubmit() }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleSubmit();
+                }}
               />
               <button className="cl-form-btn" onClick={handleSubmit}>
                 Notify me
               </button>
             </div>
-            <div className="cl-form-success" id="form-success">✓ We&apos;ll be in touch.</div>
-            <p className="cl-form-note" id="form-note">We&apos;ll let you know when we launch.</p>
+            <div className="cl-form-success" id="form-success">
+              ✓ We&apos;ll be in touch.
+            </div>
+            <p className="cl-form-note" id="form-note">
+              We&apos;ll let you know when we launch.
+            </p>
           </div>
         </div>
 
-        <div className="cl-footer">© 2026 Common Local &nbsp;·&nbsp; Western Australia</div>
+        <div className="cl-footer">
+          © 2026 Common Local &nbsp;·&nbsp; Western Australia
+        </div>
       </div>
     </>
-  )
+  );
 }
