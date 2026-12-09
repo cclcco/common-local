@@ -71,7 +71,11 @@ if [ -f .env.local ]; then
     line=$(grep -E "^$k=" .env.local | head -1); val=${line#*=}
     if [ -z "$val" ]; then warn "$k not set"; continue; fi
     case "$k" in
-      NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SITE_URL) ok "$k = $val" ;;
+      NEXT_PUBLIC_SUPABASE_URL)
+        if [[ "$val" =~ ^http://(127\.0\.0\.1|localhost):54321/?$ ]]; then ok "$k = $val (local)"
+        elif [[ "$val" =~ ^https://[a-z0-9]+\.supabase\.co/?$ ]]; then ok "$k = $val (cloud)"
+        else fail "$k = $val (not an API URL: use http://127.0.0.1:54321 or https://<ref>.supabase.co)"; fi ;;
+      NEXT_PUBLIC_SITE_URL) ok "$k = $val" ;;
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) [[ "$val" == sb_publishable_* ]] && ok "$k set (new format)" || warn "$k set but not sb_publishable_ (legacy key?)" ;;
       SUPABASE_SECRET_KEY) [[ "$val" == sb_secret_* ]] && ok "$k set (new format)" || warn "$k set but not sb_secret_ (legacy key?)" ;;
       *) ok "$k set" ;;
