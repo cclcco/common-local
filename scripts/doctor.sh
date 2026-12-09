@@ -57,7 +57,10 @@ console.log("  scripts: " + Object.keys(p.scripts||{}).join(", "));
 if [ -d node_modules/next ]; then ok "installed next $(node -p 'require("next/package.json").version')"; else warn "node_modules missing (npm install)"; fi
 [ -f middleware.ts ] && warn "middleware.ts found: rename to proxy.ts for Next.js 16"
 [ -f proxy.ts ] && ok "proxy.ts present" || warn "no proxy.ts"
-for f in .env.example supabase/config.toml supabase/seed.sql lib/database.types.ts; do
+if [ -f supabase/config.jsonc ]; then ok "supabase/config.jsonc"
+elif [ -f supabase/config.toml ]; then ok "supabase/config.toml"
+else warn "missing supabase config (run npx supabase init)"; fi
+for f in .env.example supabase/seed.sql lib/database.types.ts; do
   [ -f "$f" ] && ok "$f" || warn "missing $f"
 done
 [ -d supabase/migrations ] && ok "migrations: $(ls supabase/migrations 2>/dev/null | wc -l | tr -d ' ') file(s)" || warn "no supabase/migrations folder"
