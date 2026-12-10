@@ -1,0 +1,1 @@
+select action, target_id, at from public.audit_log order by at desc;
