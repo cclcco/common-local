@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { bulkUpdate } from "./actions";
+import { SelectAll } from "./select-all";
 
 const PAGE_SIZE = 50;
 
@@ -143,71 +145,96 @@ export default async function AllListingsPage({
         })}
       </div>
 
-      {/* Table */}
       {result.error ? (
         <p className="text-[#9C4A2A]">
           Could not load listings: {result.error.message}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[#8A857A]/30 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-[#8A857A]/30 text-xs uppercase tracking-wide text-[#8A857A]">
-              <tr>
-                <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Category</th>
-                <th className="px-4 py-3">Suburb</th>
-                <th className="px-4 py-3">Phone</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Source</th>
-                <th className="px-4 py-3">Last checked</th>
-                <th className="px-4 py-3">Flags</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr
-                  key={row.id}
-                  className="border-b border-[#8A857A]/15 last:border-0"
-                >
-                  <td className="px-4 py-3 font-medium">{row.name}</td>
-                  <td className="px-4 py-3">{row.category ?? "-"}</td>
-                  <td className="px-4 py-3">{row.suburb ?? "-"}</td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {row.phone ?? "-"}
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge status={row.status} />
-                  </td>
-                  <td className="px-4 py-3">
-                    {row.source_detail ?? row.source}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {row.last_checked_at
-                      ? new Date(row.last_checked_at).toLocaleDateString(
-                          "en-AU",
-                        )
-                      : "Never"}
-                  </td>
-                  <td className="space-x-1 px-4 py-3 whitespace-nowrap">
-                    {row.is_possible_duplicate && <Flag>Duplicate?</Flag>}
-                    {row.is_reported && <Flag>Reported</Flag>}
-                    {row.is_stale && <Flag>Stale</Flag>}
-                  </td>
-                </tr>
-              ))}
-              {rows.length === 0 && (
+        <form action={bulkUpdate} className="space-y-3">
+          {/* Bulk action bar */}
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-[#8A857A]">With selected:</span>
+            <ActionButton value="publish">Publish</ActionButton>
+            <ActionButton value="hide">Hide</ActionButton>
+            <ActionButton value="checked">Mark as checked</ActionButton>
+            <ActionButton value="not_duplicate">Not a duplicate</ActionButton>
+            <ActionButton value="close" danger>
+              Close
+            </ActionButton>
+          </div>
+
+          {/* Table */}
+          <div className="overflow-x-auto rounded-xl border border-[#8A857A]/30 bg-white">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#8A857A]/30 text-xs uppercase tracking-wide text-[#8A857A]">
                 <tr>
-                  <td
-                    colSpan={8}
-                    className="px-4 py-10 text-center text-[#8A857A]"
-                  >
-                    No listings match.
-                  </td>
+                  <th className="w-10 px-4 py-3">
+                    <SelectAll />
+                  </th>
+                  <th className="px-4 py-3">Name</th>
+                  <th className="px-4 py-3">Category</th>
+                  <th className="px-4 py-3">Suburb</th>
+                  <th className="px-4 py-3">Phone</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Source</th>
+                  <th className="px-4 py-3">Last checked</th>
+                  <th className="px-4 py-3">Flags</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr
+                    key={row.id}
+                    className="border-b border-[#8A857A]/15 last:border-0"
+                  >
+                    <td className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        name="ids"
+                        value={row.id ?? ""}
+                        aria-label={`Select ${row.name}`}
+                      />
+                    </td>
+                    <td className="px-4 py-3 font-medium">{row.name}</td>
+                    <td className="px-4 py-3">{row.category ?? "-"}</td>
+                    <td className="px-4 py-3">{row.suburb ?? "-"}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {row.phone ?? "-"}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={row.status} />
+                    </td>
+                    <td className="px-4 py-3">
+                      {row.source_detail ?? row.source}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {row.last_checked_at
+                        ? new Date(row.last_checked_at).toLocaleDateString(
+                            "en-AU",
+                          )
+                        : "Never"}
+                    </td>
+                    <td className="space-x-1 px-4 py-3 whitespace-nowrap">
+                      {row.is_possible_duplicate && <Flag>Duplicate?</Flag>}
+                      {row.is_reported && <Flag>Reported</Flag>}
+                      {row.is_stale && <Flag>Stale</Flag>}
+                    </td>
+                  </tr>
+                ))}
+                {rows.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={9}
+                      className="px-4 py-10 text-center text-[#8A857A]"
+                    >
+                      No listings match.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </form>
       )}
 
       {/* Pagination */}
@@ -235,6 +262,30 @@ export default async function AllListingsPage({
         </div>
       </div>
     </div>
+  );
+}
+
+function ActionButton({
+  value,
+  danger = false,
+  children,
+}: {
+  value: string;
+  danger?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      name="action"
+      value={value}
+      className={`rounded-md border bg-white px-3 py-1 ${
+        danger
+          ? "border-[#9C4A2A]/50 text-[#9C4A2A] hover:bg-[#9C4A2A]/10"
+          : "border-[#8A857A]/50 hover:border-[#1A3A5C]"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
