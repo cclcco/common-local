@@ -2,40 +2,9 @@
 -- Real listings (the Facebook capture) never go in this file.
 -- Loaded by `npx supabase db reset`.
 
--- Town and postcodes -------------------------------------------------------
-
-insert into public.towns (id, name, slug, state, is_live) values
-  ('00000000-0000-0000-0000-000000000001', 'Port Hedland', 'port-hedland', 'WA', true);
-
-insert into public.postcodes (town_id, postcode, suburb) values
-  ('00000000-0000-0000-0000-000000000001', '6721', 'Port Hedland'),
-  ('00000000-0000-0000-0000-000000000001', '6722', 'South Hedland'),
-  ('00000000-0000-0000-0000-000000000001', '6721', 'Wedgefield');
-
--- Categories -----------------------------------------------------------------
-
-insert into public.categories (name, slug, sort_order) values
-  ('Trades',          'trades',          1),
-  ('Mechanic',        'mechanic',        2),
-  ('Electrician',     'electrician',     3),
-  ('Earthworks',      'earthworks',      4),
-  ('Food & drink',    'food-drink',      5),
-  ('Café',            'cafe',            6),
-  ('Hair & beauty',   'hair-beauty',     7),
-  ('Health',          'health',          8),
-  ('Retail',          'retail',          9),
-  ('Community group', 'community-group', 10);
-
--- Ownership tiers ------------------------------------------------------------
--- Placeholder names except the two in the wireframes. Replace with the
--- five tiers from the spec before launch.
-
-insert into public.ownership_tiers (id, name, description) values
-  (5, 'Dead Set Local',  'Owner lives local and the business is registered local'),
-  (4, 'Tier 4 (TBC)',    null),
-  (3, 'Tier 3 (TBC)',    null),
-  (2, 'Tier 2 (TBC)',    null),
-  (1, 'Serves Hedland',  'Based elsewhere but serves the town');
+-- Town, postcodes, categories and tiers come from the reference_data migration.
+-- Locally and on staging the town is live, so the directory shows.
+update public.towns set is_live = true where slug = 'port-hedland';
 
 -- The five QA listings -------------------------------------------------------
 
