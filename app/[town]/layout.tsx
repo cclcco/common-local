@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
 import { getLiveTown } from "@/lib/towns";
 
 export default async function TownLayout({
@@ -13,6 +14,10 @@ export default async function TownLayout({
   const town = await getLiveTown(slug);
   if (!town) notFound(); // unknown town, or not live yet
 
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const signedIn = Boolean(data?.claims);
+
   return (
     <div className="min-h-screen bg-[#F1EBDE] text-[#1D2A31]">
       <header className="border-b border-[#8A857A]/30 bg-white">
@@ -25,12 +30,21 @@ export default async function TownLayout({
           </Link>
           <nav className="flex items-center gap-6 text-sm">
             <Link href={`/${town.slug}`}>Directory</Link>
-            <Link
-              href="/login"
-              className="rounded-md border border-[#1D2A31]/40 px-3 py-1.5"
-            >
-              Sign in
-            </Link>
+            {signedIn ? (
+              <Link
+                href="/account"
+                className="rounded-md border border-[#1D2A31]/40 px-3 py-1.5"
+              >
+                Your account
+              </Link>
+            ) : (
+              <Link
+                href={`/login?next=/${town.slug}`}
+                className="rounded-md border border-[#1D2A31]/40 px-3 py-1.5"
+              >
+                Sign in
+              </Link>
+            )}
           </nav>
         </div>
       </header>
