@@ -34,6 +34,7 @@ export default async function AdminLayout({
             <Link href="/admin">All listings</Link>
             <Link href="/admin/import">Import</Link>
             <Link href="/admin/reports">Reports</Link>
+            <Link href="/admin/claims">Claims</Link>
           </nav>
         </div>
         <form action={signOut} className="flex items-center gap-4 text-sm">
