@@ -295,6 +295,7 @@ export type Database = {
         Row: {
           abn: string | null;
           business_id: string;
+          contact_email: string | null;
           contact_name: string | null;
           contact_phone: string | null;
           created_at: string;
@@ -312,6 +313,7 @@ export type Database = {
         Insert: {
           abn?: string | null;
           business_id: string;
+          contact_email?: string | null;
           contact_name?: string | null;
           contact_phone?: string | null;
           created_at?: string;
@@ -328,6 +330,7 @@ export type Database = {
         Update: {
           abn?: string | null;
           business_id?: string;
+          contact_email?: string | null;
           contact_name?: string | null;
           contact_phone?: string | null;
           created_at?: string;
@@ -636,7 +639,15 @@ export type Database = {
       };
     };
     Functions: {
+      approve_claim: {
+        Args: { p_claim_id: string; p_note?: string; p_tier_id: number };
+        Returns: undefined;
+      };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      reject_claim: {
+        Args: { p_claim_id: string; p_note?: string };
+        Returns: undefined;
+      };
       submit_report: {
         Args: { p_business_id: string; p_note?: string; p_reason: string };
         Returns: undefined;

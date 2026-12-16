@@ -66,6 +66,8 @@ export async function submitClaim(
     user_id: userId,
     contact_name: contactName,
     contact_phone: contactPhone,
+    contact_email:
+      typeof data?.claims.email === "string" ? data.claims.email : null,
     role,
     abn: abnText || null,
     requested_tier_id: tier,
