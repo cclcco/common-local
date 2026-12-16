@@ -4,8 +4,10 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { getLiveTown } from "@/lib/towns";
+import { ReportForm } from "./report-form";
 
 type Params = { town: string; slug: string };
+type Search = { report?: string };
 
 // One published listing in a live town. cache() shares it between the page and its metadata.
 const getListing = cache(async (townSlug: string, slug: string) => {
@@ -68,10 +70,13 @@ const COMPARISON = [
 
 export default async function ListingPage({
   params,
+  searchParams,
 }: {
   params: Promise<Params>;
+  searchParams: Promise<Search>;
 }) {
   const { town: townSlug, slug } = await params;
+  const { report } = await searchParams;
   const result = await getListing(townSlug, slug);
   if (!result) notFound();
 
@@ -88,7 +93,12 @@ export default async function ListingPage({
   const directions = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
 
   // Details shown in the table; empty ones are left out, except hours.
-  const rows: { label: string; value: React.ReactNode; note?: string }[] = [];
+  const rows: {
+    label: string;
+    value: React.ReactNode;
+    note?: string;
+    extra?: React.ReactNode;
+  }[] = [];
   if (b.phone) {
     rows.push({
       label: "Phone",
@@ -98,6 +108,14 @@ export default async function ListingPage({
         </a>
       ),
       note: source,
+      extra: (
+        <Link
+          href={`/${town.slug}/${b.slug}?report=phone_dead#report`}
+          className="text-xs text-[#9C4A2A] underline"
+        >
+          Number not working?
+        </Link>
+      ),
     });
   }
   if (b.address)
@@ -247,6 +265,7 @@ export default async function ListingPage({
                       {row.note}
                     </span>
                   )}
+                  {row.extra}
                 </dd>
               </div>
             ))}
@@ -314,6 +333,12 @@ export default async function ListingPage({
           </aside>
         )}
       </div>
+
+      <ReportForm
+        businessId={b.id}
+        defaultReason={report}
+        open={Boolean(report)}
+      />
     </div>
   );
 }

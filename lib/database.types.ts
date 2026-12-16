@@ -612,6 +612,10 @@ export type Database = {
     };
     Functions: {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      submit_report: {
+        Args: { p_business_id: string; p_note?: string; p_reason: string };
+        Returns: undefined;
+      };
     };
     Enums: {
       listing_source: "owner" | "public" | "facebook_group" | "admin";
