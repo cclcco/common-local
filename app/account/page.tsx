@@ -3,17 +3,30 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "@/app/login/actions";
 
+const CLAIM_STATUS: Record<string, string> = {
+  pending: "Waiting for review",
+  approved: "Approved",
+  rejected: "Not approved",
+};
+
 export default async function AccountPage() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
-  const claims = data?.claims;
-  if (!claims) redirect("/login?next=/account");
+  const user = data?.claims;
+  if (!user) redirect("/login?next=/account");
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, display_name")
-    .eq("id", claims.sub)
-    .single();
+  const [{ data: profile }, { data: myClaims }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("role, display_name")
+      .eq("id", user.sub)
+      .single(),
+    supabase
+      .from("claims")
+      .select("id, status, created_at, businesses(name, slug, towns(slug))")
+      .eq("user_id", user.sub)
+      .order("created_at", { ascending: false }),
+  ]);
 
   return (
     <main className="min-h-screen bg-[#F1EBDE] p-6 text-[#1D2A31]">
@@ -22,13 +35,47 @@ export default async function AccountPage() {
         <dl className="space-y-2 text-sm">
           <div>
             <dt className="text-[#8A857A]">Email</dt>
-            <dd>{String(claims.email ?? "")}</dd>
+            <dd>{String(user.email ?? "")}</dd>
           </div>
           <div>
             <dt className="text-[#8A857A]">Account type</dt>
             <dd className="capitalize">{profile?.role ?? "resident"}</dd>
           </div>
         </dl>
+
+        <section className="space-y-2">
+          <h2 className="font-semibold">Your claims</h2>
+          {(myClaims ?? []).length === 0 ? (
+            <p className="text-sm text-[#8A857A]">
+              None yet. To manage a listing, open it and choose Claim this
+              listing.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[#8A857A]/20 text-sm">
+              {(myClaims ?? []).map((c) => (
+                <li
+                  key={c.id}
+                  className="flex items-center justify-between gap-4 py-2"
+                >
+                  {c.businesses?.towns ? (
+                    <Link
+                      href={`/${c.businesses.towns.slug}/${c.businesses.slug}`}
+                      className="underline"
+                    >
+                      {c.businesses.name}
+                    </Link>
+                  ) : (
+                    <span>{c.businesses?.name ?? "Listing"}</span>
+                  )}
+                  <span className="text-[#8A857A]">
+                    {CLAIM_STATUS[c.status] ?? c.status} ·{" "}
+                    {new Date(c.created_at).toLocaleDateString("en-AU")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         <div className="flex flex-wrap gap-3 text-sm">
           <Link

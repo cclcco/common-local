@@ -195,9 +195,12 @@ export default async function ListingPage({
             public sources. Claim it free to check your details and get the ◎
             halo.
           </p>
-          <span className="rounded-md border border-white/40 px-4 py-2 text-sm">
-            Claiming opens soon
-          </span>
+          <Link
+            href={`/${town.slug}/${b.slug}/claim`}
+            className="rounded-md bg-white px-4 py-2 text-sm font-medium text-[#1A3A5C]"
+          >
+            Claim this listing
+          </Link>
         </div>
       )}
 

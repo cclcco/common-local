@@ -293,33 +293,51 @@ export type Database = {
       };
       claims: {
         Row: {
+          abn: string | null;
           business_id: string;
+          contact_name: string | null;
+          contact_phone: string | null;
           created_at: string;
           evidence: string | null;
           id: string;
+          requested_tier_id: number | null;
+          review_note: string | null;
           reviewed_at: string | null;
           reviewed_by: string | null;
+          role: string | null;
           status: Database["public"]["Enums"]["request_status"];
           user_id: string;
         };
         ComputedFields: never;
         Insert: {
+          abn?: string | null;
           business_id: string;
+          contact_name?: string | null;
+          contact_phone?: string | null;
           created_at?: string;
           evidence?: string | null;
           id?: string;
+          requested_tier_id?: number | null;
+          review_note?: string | null;
           reviewed_at?: string | null;
           reviewed_by?: string | null;
+          role?: string | null;
           status?: Database["public"]["Enums"]["request_status"];
           user_id: string;
         };
         Update: {
+          abn?: string | null;
           business_id?: string;
+          contact_name?: string | null;
+          contact_phone?: string | null;
           created_at?: string;
           evidence?: string | null;
           id?: string;
+          requested_tier_id?: number | null;
+          review_note?: string | null;
           reviewed_at?: string | null;
           reviewed_by?: string | null;
+          role?: string | null;
           status?: Database["public"]["Enums"]["request_status"];
           user_id?: string;
         };
@@ -336,6 +354,13 @@ export type Database = {
             columns: ["business_id"];
             isOneToOne: false;
             referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "claims_requested_tier_id_fkey";
+            columns: ["requested_tier_id"];
+            isOneToOne: false;
+            referencedRelation: "ownership_tiers";
             referencedColumns: ["id"];
           },
           {
