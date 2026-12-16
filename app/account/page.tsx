@@ -15,18 +15,24 @@ export default async function AccountPage() {
   const user = data?.claims;
   if (!user) redirect("/login?next=/account");
 
-  const [{ data: profile }, { data: myClaims }] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("role, display_name")
-      .eq("id", user.sub)
-      .single(),
-    supabase
-      .from("claims")
-      .select("id, status, created_at, businesses(name, slug, towns(slug))")
-      .eq("user_id", user.sub)
-      .order("created_at", { ascending: false }),
-  ]);
+  const [{ data: profile }, { data: myClaims }, { data: myListings }] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select("role, display_name")
+        .eq("id", user.sub)
+        .single(),
+      supabase
+        .from("claims")
+        .select("id, status, created_at, businesses(name, slug, towns(slug))")
+        .eq("user_id", user.sub)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("businesses")
+        .select("id, name, suburb, status")
+        .eq("owner_id", user.sub)
+        .order("name"),
+    ]);
 
   return (
     <main className="min-h-screen bg-[#F1EBDE] p-6 text-[#1D2A31]">
@@ -42,6 +48,33 @@ export default async function AccountPage() {
             <dd className="capitalize">{profile?.role ?? "resident"}</dd>
           </div>
         </dl>
+
+        {(myListings ?? []).length > 0 && (
+          <section className="space-y-2">
+            <h2 className="font-semibold">Your listings</h2>
+            <ul className="divide-y divide-[#8A857A]/20 text-sm">
+              {(myListings ?? []).map((l) => (
+                <li
+                  key={l.id}
+                  className="flex items-center justify-between gap-4 py-2"
+                >
+                  <span>
+                    {l.name}
+                    {l.suburb && (
+                      <span className="text-[#8A857A]"> · {l.suburb}</span>
+                    )}
+                  </span>
+                  <Link
+                    href={`/account/listings/${l.id}`}
+                    className="rounded-md bg-[#1A3A5C] px-3 py-1 text-white"
+                  >
+                    Manage
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className="space-y-2">
           <h2 className="font-semibold">Your claims</h2>
