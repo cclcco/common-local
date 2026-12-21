@@ -5,6 +5,7 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { getLiveTown } from "@/lib/towns";
 import { ReportForm } from "./report-form";
+import { joinPlaces, placeLine } from "@/lib/locations";
 
 type Params = { town: string; slug: string };
 type Search = { report?: string };
@@ -18,7 +19,7 @@ const getListing = cache(async (townSlug: string, slug: string) => {
   const { data } = await supabase
     .from("businesses")
     .select(
-      "id, name, slug, suburb, address, phone, email, website, facebook_url, instagram_url, description, hours, listing_type, last_checked_at, updated_at, categories(name, slug), ownership_tiers(id, name, description)",
+      "id, name, slug, suburb, other_suburbs, other_locations, address, phone, email, website, facebook_url, instagram_url, description, hours, listing_type, last_checked_at, updated_at, categories(name, slug), ownership_tiers(id, name, description)"
     )
     .eq("town_id", town.id)
     .eq("slug", slug)
@@ -30,10 +31,7 @@ const getListing = cache(async (townSlug: string, slug: string) => {
 
 function monthYear(value: string | null) {
   return value
-    ? new Date(value).toLocaleDateString("en-AU", {
-        month: "long",
-        year: "numeric",
-      })
+    ? new Date(value).toLocaleDateString("en-AU", { month: "long", year: "numeric" })
     : null;
 }
 
@@ -50,9 +48,7 @@ export async function generateMetadata({
   const where = b.suburb ?? t.name;
   return {
     title: `${b.name}, ${b.categories?.name ?? "local business"} in ${where} | Common Local`,
-    description:
-      b.description ??
-      `${b.name} in ${where}. Phone, address and details on Common Local.`,
+    description: b.description ?? `${b.name} in ${where}. Phone, address and details on Common Local.`,
   };
 }
 
@@ -83,30 +79,17 @@ export default async function ListingPage({
   const { town, listing: b } = result;
   const owner = b.listing_type === "owner_approved";
   const checked = monthYear(owner ? b.updated_at : b.last_checked_at);
-  const source = owner
-    ? "Checked by the owner"
-    : `Public source${checked ? ` · ${checked}` : ""}`;
+  const source = owner ? "Checked by the owner" : `Public source${checked ? ` · ${checked}` : ""}`;
   const where = b.suburb ?? town.name;
-  const place = b.address
-    ? `${b.address}, ${where} WA`
-    : `${b.name}, ${where} WA`;
+  const place = b.address ? `${b.address}, ${where} WA` : `${b.name}, ${where} WA`;
   const directions = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
 
   // Details shown in the table; empty ones are left out, except hours.
-  const rows: {
-    label: string;
-    value: React.ReactNode;
-    note?: string;
-    extra?: React.ReactNode;
-  }[] = [];
+  const rows: { label: string; value: React.ReactNode; note?: string; extra?: React.ReactNode }[] = [];
   if (b.phone) {
     rows.push({
       label: "Phone",
-      value: (
-        <a href={`tel:${b.phone.replace(/[^\d+]/g, "")}`} className="underline">
-          {b.phone}
-        </a>
-      ),
+      value: <a href={`tel:${b.phone.replace(/[^\d+]/g, "")}`} className="underline">{b.phone}</a>,
       note: source,
       extra: (
         <Link
@@ -118,28 +101,26 @@ export default async function ListingPage({
       ),
     });
   }
-  if (b.address)
+  if (b.address) rows.push({ label: "Address", value: `${b.address}, ${where}`, note: source });
+  // More than one location: the branches in town, then everywhere else.
+  if (b.other_suburbs.length > 0 || b.other_locations.length > 0) {
+    const local = [b.suburb, ...b.other_suburbs].filter((p): p is string => Boolean(p));
     rows.push({
-      label: "Address",
-      value: `${b.address}, ${where}`,
-      note: source,
-    });
-  if (b.categories)
-    rows.push({
-      label: "Category",
-      value: b.categories.name,
+      label: "Locations",
+      value: (
+        <>
+          {local.length > 0 && <span className="block">In {town.name}: {joinPlaces(local)}</span>}
+          {b.other_locations.length > 0 && (
+            <span className="block">Also in {joinPlaces([...b.other_locations].sort())}</span>
+          )}
+        </>
+      ),
       note: "Set by Common Local",
     });
+  }
+  if (b.categories) rows.push({ label: "Category", value: b.categories.name, note: "Set by Common Local" });
   rows.push({ label: "Hours", value: b.hours ?? "Not known" });
-  if (b.email)
-    rows.push({
-      label: "Email",
-      value: (
-        <a href={`mailto:${b.email}`} className="underline">
-          {b.email}
-        </a>
-      ),
-    });
+  if (b.email) rows.push({ label: "Email", value: <a href={`mailto:${b.email}`} className="underline">{b.email}</a> });
   for (const [label, url] of [
     ["Website", b.website],
     ["Facebook", b.facebook_url],
@@ -149,12 +130,7 @@ export default async function ListingPage({
       rows.push({
         label,
         value: (
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer nofollow"
-            className="break-all underline"
-          >
+          <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="break-all underline">
             {url.replace(/^https?:\/\/(www\.)?/, "")}
           </a>
         ),
@@ -183,17 +159,14 @@ export default async function ListingPage({
     <div className="space-y-6">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-        }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
 
       {!owner && (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[#1A3A5C] p-5 text-white">
           <p>
-            <strong>Is this your business?</strong> We built this listing from
-            public sources. Claim it free to check your details and get the ◎
-            halo.
+            <strong>Is this your business?</strong> We built this listing from public sources. Claim
+            it free to check your details and get the ◎ halo.
           </p>
           <Link
             href={`/${town.slug}/${b.slug}/claim`}
@@ -212,10 +185,7 @@ export default async function ListingPage({
         {b.categories && (
           <>
             {" / "}
-            <Link
-              href={`/${town.slug}?category=${b.categories.slug}`}
-              className="underline"
-            >
+            <Link href={`/${town.slug}?category=${b.categories.slug}`} className="underline">
               {b.categories.name}
             </Link>
           </>
@@ -233,19 +203,14 @@ export default async function ListingPage({
             </div>
             <div>
               <h1 className="text-2xl font-bold">{b.name}</h1>
-              <p className="text-[#8A857A]">
-                {[b.categories?.name, where].filter(Boolean).join(" · ")}
-              </p>
+              <p className="text-[#8A857A]">{[b.categories?.name, placeLine(b) || where].filter(Boolean).join(" · ")}</p>
               <p className="mt-1 text-sm">
                 {owner ? (
                   <span className="font-medium text-[#3F6E6B]">
-                    ◎ Owner approved
-                    {b.ownership_tiers ? ` · ${b.ownership_tiers.name}` : ""}
+                    ◎ Owner approved{b.ownership_tiers ? ` · ${b.ownership_tiers.name}` : ""}
                   </span>
                 ) : (
-                  <span className="text-[#8A857A]">
-                    Community listing · Not claimed by the owner · No tier yet
-                  </span>
+                  <span className="text-[#8A857A]">Community listing · Not claimed by the owner · No tier yet</span>
                 )}
               </p>
             </div>
@@ -256,18 +221,11 @@ export default async function ListingPage({
           {/* Details */}
           <dl className="divide-y divide-dashed divide-[#8A857A]/40 border-t border-dashed border-[#8A857A]/40">
             {rows.map((row) => (
-              <div
-                key={row.label}
-                className="grid gap-1 py-3 sm:grid-cols-[8rem_1fr]"
-              >
+              <div key={row.label} className="grid gap-1 py-3 sm:grid-cols-[8rem_1fr]">
                 <dt className="text-sm text-[#8A857A]">{row.label}</dt>
                 <dd>
                   {row.value}
-                  {row.note && (
-                    <span className="block text-xs text-[#8A857A]">
-                      {row.note}
-                    </span>
-                  )}
+                  {row.note && <span className="block text-xs text-[#8A857A]">{row.note}</span>}
                   {row.extra}
                 </dd>
               </div>
@@ -296,8 +254,8 @@ export default async function ListingPage({
 
           {!owner && (
             <p className="text-sm text-[#8A857A]">
-              This listing was added by Common Local from public and community
-              sources. Details may be out of date.
+              This listing was added by Common Local from public and community sources. Details may
+              be out of date.
             </p>
           )}
         </section>
@@ -305,9 +263,7 @@ export default async function ListingPage({
         {/* Community vs owner approved */}
         {!owner && (
           <aside className="h-fit rounded-xl border border-[#8A857A]/30 bg-white p-6">
-            <h2 className="font-semibold">
-              Community listing vs ◎ owner approved
-            </h2>
+            <h2 className="font-semibold">Community listing vs ◎ owner approved</h2>
             <table className="mt-3 w-full text-sm">
               <thead className="text-xs text-[#8A857A]">
                 <tr>
@@ -318,17 +274,10 @@ export default async function ListingPage({
               </thead>
               <tbody>
                 {COMPARISON.map(([label, community, ownerHas]) => (
-                  <tr
-                    key={label}
-                    className="border-t border-dashed border-[#8A857A]/40"
-                  >
+                  <tr key={label} className="border-t border-dashed border-[#8A857A]/40">
                     <td className="py-2">{label}</td>
-                    <td className="py-2 text-center">
-                      {community ? "✓" : "-"}
-                    </td>
-                    <td className="py-2 text-center text-[#3F6E6B]">
-                      {ownerHas ? "✓" : "-"}
-                    </td>
+                    <td className="py-2 text-center">{community ? "✓" : "-"}</td>
+                    <td className="py-2 text-center text-[#3F6E6B]">{ownerHas ? "✓" : "-"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -337,11 +286,7 @@ export default async function ListingPage({
         )}
       </div>
 
-      <ReportForm
-        businessId={b.id}
-        defaultReason={report}
-        open={Boolean(report)}
-      />
+      <ReportForm businessId={b.id} defaultReason={report} open={Boolean(report)} />
     </div>
   );
 }

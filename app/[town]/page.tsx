@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getLiveTown } from "@/lib/towns";
 import { plainText } from "@/lib/search-text";
+import { placeLine } from "@/lib/locations";
 import { Pagination } from "@/components/pagination";
 
 const PAGE_SIZE = 24;
@@ -59,7 +60,7 @@ export default async function DirectoryPage({
   let query = supabase
     .from("businesses")
     .select(
-      "id, slug, name, suburb, phone, address, description, listing_type, last_checked_at, updated_at, categories(name), ownership_tiers(id, name)",
+      "id, slug, name, suburb, other_suburbs, other_locations, phone, address, description, listing_type, last_checked_at, updated_at, categories(name), ownership_tiers(id, name)",
       { count: "exact" }
     )
     .eq("town_id", town.id)
@@ -79,7 +80,8 @@ export default async function DirectoryPage({
     query = query.or(conditions.join(","));
   }
   if (category) query = query.eq("category_id", category.id);
-  if (suburb) query = query.eq("suburb", suburb);
+  // Main suburb or another branch in town.
+  if (suburb) query = query.contains("all_suburbs", [suburb]);
   if (ownerOnly) query = query.eq("listing_type", "owner_approved");
 
   const from = (page - 1) * PAGE_SIZE;
@@ -195,7 +197,7 @@ export default async function DirectoryPage({
                   <div>
                     <h2 className="font-semibold">{b.name}</h2>
                     <p className="text-sm text-[#8A857A]">
-                      {[b.categories?.name, b.suburb].filter(Boolean).join(" · ")}
+                      {[b.categories?.name, placeLine(b)].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                 </div>

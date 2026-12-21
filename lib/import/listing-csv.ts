@@ -1,10 +1,13 @@
 import Papa from "papaparse";
+import { splitPlaces } from "@/lib/locations";
 
 // The columns of the Common Local listing capture sheet, in order.
 export const CSV_HEADERS = [
   "name",
   "category",
   "suburb",
+  "other_suburbs",
+  "other_locations",
   "address",
   "phone",
   "email",
@@ -20,13 +23,7 @@ export const CSV_HEADERS = [
   "date_seen",
 ] as const;
 
-export const REQUIRED_HEADERS = [
-  "name",
-  "category",
-  "suburb",
-  "source_detail",
-  "date_seen",
-];
+export const REQUIRED_HEADERS = ["name", "category", "suburb", "source_detail", "date_seen"];
 export const PREMISE_TYPES = ["shopfront", "home-based", "mobile", "online"];
 
 type Header = (typeof CSV_HEADERS)[number];
@@ -44,6 +41,8 @@ export type CleanListing = {
   category_id: string;
   suburb: string;
   postcode_id: string;
+  other_suburbs: string[];
+  other_locations: string[];
   address: string | null;
   phone: string | null;
   email: string | null;
@@ -69,16 +68,13 @@ export function parseCsv(text: string) {
   return {
     rows: result.data,
     missing: REQUIRED_HEADERS.filter((h) => !headers.includes(h)),
-    parseErrors: result.errors.map(
-      (e) => `Row ${(e.row ?? 0) + 2}: ${e.message}`,
-    ),
+    parseErrors: result.errors.map((e) => `Row ${(e.row ?? 0) + 2}: ${e.message}`),
   };
 }
 
 export function normalisePhone(value: string) {
   let digits = value.replace(/\D/g, "");
-  if (digits.startsWith("61") && digits.length === 11)
-    digits = "0" + digits.slice(2);
+  if (digits.startsWith("61") && digits.length === 11) digits = "0" + digits.slice(2);
   return digits;
 }
 
@@ -114,11 +110,7 @@ export function parseDate(value: string): string | null {
 
   const [y, m, d] = parts;
   const date = new Date(Date.UTC(y, m - 1, d));
-  if (
-    date.getUTCFullYear() !== y ||
-    date.getUTCMonth() !== m - 1 ||
-    date.getUTCDate() !== d
-  ) {
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) {
     return null;
   }
   return date.toISOString().slice(0, 10);
@@ -134,7 +126,7 @@ const URL_FIELDS: [Header, string][] = [
 // Checks one row. Returns every problem found, or a clean listing.
 export function validateRow(
   row: CsvRow,
-  lookups: Lookups,
+  lookups: Lookups
 ): { errors: string[]; listing: CleanListing | null } {
   const errors: string[] = [];
   const get = (key: Header) => (row[key] ?? "").trim();
@@ -149,10 +141,36 @@ export function validateRow(
   if (!category) errors.push("Category is missing");
   else if (!categoryId) errors.push(`Category "${category}" isn't on the list`);
 
+  // suburb can be one place, or a pasted list like "Karratha, WA, Australia · South Hedland, WA, Australia".
+  // The first Port Hedland suburb is the main one. Every other place is sorted into
+  // other_suburbs (in Port Hedland) or other_locations (anywhere else), whichever column it came from.
   const suburbText = get("suburb");
-  const suburb = lookups.suburbs.get(suburbText.toLowerCase());
+  const inTown = (place: string) => lookups.suburbs.get(place.toLowerCase());
+  const suburbPlaces = splitPlaces(suburbText);
+  const suburb = suburbPlaces.map(inTown).find((s) => s !== undefined);
   if (!suburbText) errors.push("Suburb is missing");
-  else if (!suburb) errors.push(`Suburb "${suburbText}" isn't in Port Hedland`);
+  else if (!suburb) {
+    errors.push(
+      suburbPlaces.length > 1
+        ? `None of the places in suburb ("${suburbPlaces.join(", ")}") are in Port Hedland`
+        : `Suburb "${suburbText}" isn't in Port Hedland`
+    );
+  }
+
+  const otherSuburbs: string[] = [];
+  const otherLocations: string[] = [];
+  const allPlaces = [...suburbPlaces, ...splitPlaces(get("other_suburbs")), ...splitPlaces(get("other_locations"))];
+  for (const place of allPlaces) {
+    const local = inTown(place);
+    if (local) {
+      if (local.suburb !== suburb?.suburb && !otherSuburbs.includes(local.suburb)) otherSuburbs.push(local.suburb);
+    } else if (!otherLocations.some((p) => p.toLowerCase() === place.toLowerCase())) {
+      otherLocations.push(place);
+    }
+  }
+  if (otherLocations.length > 30) errors.push(`${otherLocations.length} other locations. The most is 30`);
+  const longPlace = otherLocations.find((p) => p.length > 60);
+  if (longPlace) errors.push(`Location "${longPlace.slice(0, 30)}..." is longer than 60 characters`);
 
   const phone = get("phone");
   if (phone) {
@@ -176,8 +194,7 @@ export function validateRow(
 
   const abnText = get("abn");
   const abn = abnText.replace(/\s/g, "");
-  if (abnText && !isValidAbn(abn))
-    errors.push(`ABN "${abnText}" isn't a valid ABN`);
+  if (abnText && !isValidAbn(abn)) errors.push(`ABN "${abnText}" isn't a valid ABN`);
 
   const premise = get("premise_type").toLowerCase();
   if (premise && !PREMISE_TYPES.includes(premise)) {
@@ -189,14 +206,12 @@ export function validateRow(
   }
 
   const sourceDetail = get("source_detail");
-  if (!sourceDetail)
-    errors.push("Source detail (the Facebook group) is missing");
+  if (!sourceDetail) errors.push("Source detail (the Facebook group) is missing");
 
   const dateText = get("date_seen");
   const dateSeen = dateText ? parseDate(dateText) : null;
   if (!dateText) errors.push("Date seen is missing");
-  else if (!dateSeen)
-    errors.push(`Date seen "${dateText}" isn't a real date (use YYYY-MM-DD)`);
+  else if (!dateSeen) errors.push(`Date seen "${dateText}" isn't a real date (use YYYY-MM-DD)`);
   else if (dateSeen > new Date().toISOString().slice(0, 10)) {
     errors.push(`Date seen "${dateText}" is in the future`);
   }
@@ -212,6 +227,8 @@ export function validateRow(
       category_id: categoryId,
       suburb: suburb.suburb,
       postcode_id: suburb.postcodeId,
+      other_suburbs: otherSuburbs,
+      other_locations: otherLocations,
       address: optional("address"),
       phone: optional("phone"),
       email: optional("email"),
@@ -262,18 +279,11 @@ export type ExistingListing = {
 
 export type PlannedInsert = {
   line: number;
-  listing: CleanListing & {
-    slug: string;
-    possible_duplicate_of: string | null;
-  };
+  listing: CleanListing & { slug: string; possible_duplicate_of: string | null };
 };
 
 // Decides what happens to every row. Pure: no database calls, so it can be tested on its own.
-export function planImport(
-  rows: CsvRow[],
-  lookups: Lookups,
-  existing: ExistingListing[],
-) {
+export function planImport(rows: CsvRow[], lookups: Lookups, existing: ExistingListing[]) {
   const key = (name: string, phone: string | null) =>
     `${normaliseName(name)}|${phone ? normalisePhone(phone) : ""}`;
 
@@ -299,12 +309,7 @@ export function planImport(
     const line = i + 2;
     const { errors, listing } = validateRow(row, lookups);
     if (!listing) {
-      preview.push({
-        line,
-        name: (row.name ?? "").trim() || "(no name)",
-        status: "error",
-        messages: errors,
-      });
+      preview.push({ line, name: (row.name ?? "").trim() || "(no name)", status: "error", messages: errors });
       return;
     }
 
@@ -313,33 +318,19 @@ export function planImport(
 
     // Repeated in this file: keep the first one.
     const repeat = [
-      nameInFile.has(name)
-        ? `Same name as row ${nameInFile.get(name)} in this file`
-        : null,
-      phone && phoneInFile.has(phone)
-        ? `Same phone as row ${phoneInFile.get(phone)} in this file`
-        : null,
+      nameInFile.has(name) ? `Same name as row ${nameInFile.get(name)} in this file` : null,
+      phone && phoneInFile.has(phone) ? `Same phone as row ${phoneInFile.get(phone)} in this file` : null,
     ].filter((m): m is string => m !== null);
     if (!nameInFile.has(name)) nameInFile.set(name, line);
     if (phone && !phoneInFile.has(phone)) phoneInFile.set(phone, line);
     if (repeat.length > 0) {
-      preview.push({
-        line,
-        name: listing.name,
-        status: "skip",
-        messages: repeat,
-      });
+      preview.push({ line, name: listing.name, status: "skip", messages: repeat });
       return;
     }
 
     // Same name and phone as a listing already in the directory: nothing new to add.
     if (exact.has(key(listing.name, listing.phone))) {
-      preview.push({
-        line,
-        name: listing.name,
-        status: "skip",
-        messages: ["Already in the directory"],
-      });
+      preview.push({ line, name: listing.name, status: "skip", messages: ["Already in the directory"] });
       return;
     }
 
@@ -354,24 +345,11 @@ export function planImport(
     const duplicateOf = phoneMatch ?? abnMatch ?? nameMatch;
 
     let slug = slugify(listing.name);
-    for (let n = 2; slugs.has(slug); n++)
-      slug = `${slugify(listing.name)}-${n}`;
+    for (let n = 2; slugs.has(slug); n++) slug = `${slugify(listing.name)}-${n}`;
     slugs.add(slug);
 
-    preview.push({
-      line,
-      name: listing.name,
-      status: duplicateOf ? "duplicate" : "new",
-      messages,
-    });
-    inserts.push({
-      line,
-      listing: {
-        ...listing,
-        slug,
-        possible_duplicate_of: duplicateOf?.id ?? null,
-      },
-    });
+    preview.push({ line, name: listing.name, status: duplicateOf ? "duplicate" : "new", messages });
+    inserts.push({ line, listing: { ...listing, slug, possible_duplicate_of: duplicateOf?.id ?? null } });
   });
 
   return { preview, inserts };
