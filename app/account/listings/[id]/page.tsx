@@ -21,7 +21,7 @@ export default async function ManageListingPage({ params }: { params: Promise<{ 
   const { data: b } = await supabase
     .from("businesses")
     .select(
-      "id, name, slug, suburb, other_suburbs, other_locations, abn, status, description, phone, email, website, facebook_url, instagram_url, address, hours, premise_type, updated_at, categories(name), ownership_tiers(name), towns(slug)"
+      "id, name, legal_name, slug, suburb, other_suburbs, other_locations, abn, status, description, phone, email, website, facebook_url, instagram_url, address, hours, premise_type, updated_at, categories(name), ownership_tiers(name), towns(slug)"
     )
     .eq("id", id)
     .eq("owner_id", userId)
@@ -31,6 +31,7 @@ export default async function ManageListingPage({ params }: { params: Promise<{ 
   const publicUrl = b.towns ? `/${b.towns.slug}/${b.slug}` : null;
   const locked = [
     ["Business name", b.name],
+    ["Legal name", b.legal_name ?? "Same as business name"],
     ["Category", b.categories?.name ?? "Not set"],
     ["Suburb", b.suburb ?? "Not set"],
     ...(b.other_suburbs.length > 0 ? [["Other suburbs", b.other_suburbs.join(", ")]] : []),
