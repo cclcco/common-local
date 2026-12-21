@@ -9,11 +9,7 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-export default async function ManageListingPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function ManageListingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
@@ -25,7 +21,7 @@ export default async function ManageListingPage({
   const { data: b } = await supabase
     .from("businesses")
     .select(
-      "id, name, slug, suburb, abn, status, description, phone, email, website, facebook_url, instagram_url, address, hours, premise_type, updated_at, categories(name), ownership_tiers(name), towns(slug)",
+      "id, name, slug, suburb, other_suburbs, other_locations, abn, status, description, phone, email, website, facebook_url, instagram_url, address, hours, premise_type, updated_at, categories(name), ownership_tiers(name), towns(slug)"
     )
     .eq("id", id)
     .eq("owner_id", userId)
@@ -37,6 +33,8 @@ export default async function ManageListingPage({
     ["Business name", b.name],
     ["Category", b.categories?.name ?? "Not set"],
     ["Suburb", b.suburb ?? "Not set"],
+    ...(b.other_suburbs.length > 0 ? [["Other suburbs", b.other_suburbs.join(", ")]] : []),
+    ...(b.other_locations.length > 0 ? [["Also in", [...b.other_locations].sort().join(", ")]] : []),
     ["ABN", b.abn ?? "Not set"],
     ["Locality tier", b.ownership_tiers?.name ?? "Not set"],
   ];
@@ -59,11 +57,7 @@ export default async function ManageListingPage({
           <h1 className="text-2xl font-bold">Manage {b.name}</h1>
           <p className="text-sm text-[#8A857A]">
             ◎ Owner approved · Last updated{" "}
-            {new Date(b.updated_at).toLocaleDateString("en-AU", {
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}
+            {new Date(b.updated_at).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" })}
           </p>
         </div>
 
@@ -80,8 +74,8 @@ export default async function ManageListingPage({
             ))}
           </dl>
           <p className="text-[#8A857A]">
-            To change any of these, use Something wrong at the bottom of your
-            listing and tell us what it should be.
+            To change any of these, use Something wrong at the bottom of your listing and tell us
+            what it should be.
           </p>
         </section>
       </div>
