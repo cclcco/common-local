@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { bulkUpdate } from "./actions";
+import { BulkForm } from "./bulk-form";
+import { Pagination } from "@/components/pagination";
 import { SelectAll } from "./select-all";
 
 const PAGE_SIZE = 50;
@@ -150,7 +151,7 @@ export default async function AllListingsPage({
           Could not load listings: {result.error.message}
         </p>
       ) : (
-        <form action={bulkUpdate} className="space-y-3">
+        <BulkForm>
           {/* Bulk action bar */}
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-[#8A857A]">With selected:</span>
@@ -234,33 +235,15 @@ export default async function AllListingsPage({
               </tbody>
             </table>
           </div>
-        </form>
+        </BulkForm>
       )}
 
       {/* Pagination */}
-      <div className="flex items-center justify-between text-sm">
-        <span>
-          Page {page} of {totalPages}
-        </span>
-        <div className="flex gap-2">
-          {page > 1 && (
-            <Link
-              href={href({ q, filter, page: page - 1 })}
-              className="rounded-md border border-[#8A857A]/50 bg-white px-3 py-1"
-            >
-              Previous
-            </Link>
-          )}
-          {page < totalPages && (
-            <Link
-              href={href({ q, filter, page: page + 1 })}
-              className="rounded-md border border-[#8A857A]/50 bg-white px-3 py-1"
-            >
-              Next
-            </Link>
-          )}
-        </div>
-      </div>
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        href={(n) => href({ q, filter, page: n })}
+      />
     </div>
   );
 }

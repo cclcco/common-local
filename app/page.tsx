@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import ComingSoon from "./coming-soon";
+import { SearchIdeas } from "@/components/search-ideas";
 
 export const metadata: Metadata = {
   title: "Common Local | When you need to ask around",
@@ -32,21 +33,20 @@ export default async function HomePage() {
     .maybeSingle();
   if (!town) return <ComingSoon />;
 
-  const [{ count: listings }, { count: ownerApproved }, { data: auth }] =
-    await Promise.all([
-      supabase
-        .from("businesses")
-        .select("id", { count: "exact", head: true })
-        .eq("town_id", town.id)
-        .eq("status", "published"),
-      supabase
-        .from("businesses")
-        .select("id", { count: "exact", head: true })
-        .eq("town_id", town.id)
-        .eq("status", "published")
-        .eq("listing_type", "owner_approved"),
-      supabase.auth.getClaims(),
-    ]);
+  const [{ count: listings }, { count: ownerApproved }, { data: auth }] = await Promise.all([
+    supabase
+      .from("businesses")
+      .select("id", { count: "exact", head: true })
+      .eq("town_id", town.id)
+      .eq("status", "published"),
+    supabase
+      .from("businesses")
+      .select("id", { count: "exact", head: true })
+      .eq("town_id", town.id)
+      .eq("status", "published")
+      .eq("listing_type", "owner_approved"),
+    supabase.auth.getClaims(),
+  ]);
   const signedIn = Boolean(auth?.claims);
   const dir = `/${town.slug}`;
 
@@ -76,19 +76,13 @@ export default async function HomePage() {
             <p className="text-sm font-semibold tracking-widest text-[#EB9C26] uppercase">
               {town.name}, {town.state}
             </p>
-            <h1 className="max-w-3xl text-4xl font-bold sm:text-5xl">
-              When you need to ask around.
-            </h1>
+            <h1 className="max-w-3xl text-4xl font-bold sm:text-5xl">When you need to ask around.</h1>
             <p className="max-w-2xl text-lg text-white/80">
-              Everyone knows someone, now you do too. Local trades, shops,
-              services and groups, built and checked by people who live here.
+              Everyone knows someone, now you do too. Local trades, shops, services and groups, built
+              and checked by people who live here.
             </p>
 
-            <form
-              action={dir}
-              method="get"
-              className="flex max-w-2xl flex-wrap gap-2"
-            >
+            <form action={dir} method="get" className="flex max-w-2xl flex-wrap gap-2">
               <input
                 name="q"
                 placeholder="What do you need?"
@@ -99,17 +93,7 @@ export default async function HomePage() {
                 Search
               </button>
             </form>
-            <p className="text-sm text-white/70">
-              Try:{" "}
-              {["mechanic", "cakes", "earthworks", "hair"].map((term, i) => (
-                <span key={term}>
-                  {i > 0 && ", "}
-                  <Link href={`${dir}?q=${term}`} className="underline">
-                    {term}
-                  </Link>
-                </span>
-              ))}
-            </p>
+            <SearchIdeas directory={dir} />
           </div>
         </section>
 
@@ -142,9 +126,7 @@ export default async function HomePage() {
             >
               <h2 className="text-xl font-bold">{door.title}</h2>
               <p className="text-[#8A857A]">{door.body}</p>
-              <span className="mt-auto font-medium text-[#1A3A5C]">
-                {door.cta} &gt;
-              </span>
+              <span className="mt-auto font-medium text-[#1A3A5C]">{door.cta} &gt;</span>
             </Link>
           ))}
         </section>
@@ -171,8 +153,7 @@ export default async function HomePage() {
             >
               <h3 className="text-lg font-semibold">◎ Owner approved</h3>
               <p className="text-[#8A857A]">
-                Businesses whose owners have checked their details and shown how
-                local they are.
+                Businesses whose owners have checked their details and shown how local they are.
               </p>
               <p className="mt-3 text-sm font-medium text-[#1A3A5C]">
                 {ownerApproved ?? 0} owner approved &gt;
@@ -198,8 +179,7 @@ export default async function HomePage() {
             <div className="space-y-2">
               <h2 className="text-2xl font-bold">New to {town.name}?</h2>
               <p className="text-[#8A857A]">
-                The first-week list. Each one opens the directory on the right
-                kind of business.
+                The first-week list. Each one opens the directory on the right kind of business.
               </p>
             </div>
             <ul className="divide-y divide-dashed divide-[#8A857A]/40">
@@ -222,18 +202,13 @@ export default async function HomePage() {
         <section className="mx-auto max-w-6xl px-6 pb-16">
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[#3F6E6B] p-8 text-white">
             <div className="space-y-1">
-              <h2 className="text-2xl font-bold">
-                Run a business in {town.name}?
-              </h2>
+              <h2 className="text-2xl font-bold">Run a business in {town.name}?</h2>
               <p className="text-white/80">
-                You&apos;re probably already listed. Claim it free, check your
-                details and get the ◎ halo.
+                You&apos;re probably already listed. Claim it free, check your details and get the ◎
+                halo.
               </p>
             </div>
-            <Link
-              href={dir}
-              className="rounded-md bg-white px-5 py-3 font-semibold text-[#3F6E6B]"
-            >
+            <Link href={dir} className="rounded-md bg-white px-5 py-3 font-semibold text-[#3F6E6B]">
               Find your listing
             </Link>
           </div>

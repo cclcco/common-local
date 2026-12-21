@@ -3,17 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getLiveTown } from "@/lib/towns";
+import { plainText } from "@/lib/search-text";
+import { Pagination } from "@/components/pagination";
 
 const PAGE_SIZE = 24;
 
 type Params = { town: string };
-type Search = {
-  q?: string;
-  category?: string;
-  suburb?: string;
-  owner?: string;
-  page?: string;
-};
+type Search = { q?: string; category?: string; suburb?: string; owner?: string; page?: string };
 
 export async function generateMetadata({
   params,
@@ -22,9 +18,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const town = await getLiveTown((await params).town);
   return {
-    title: town
-      ? `${town.name} local directory | Common Local`
-      : "Common Local",
+    title: town ? `${town.name} local directory | Common Local` : "Common Local",
     description: town
       ? `Find local businesses, trades and services in ${town.name}. When you need to ask around.`
       : undefined,
@@ -33,10 +27,7 @@ export async function generateMetadata({
 
 function monthYear(value: string | null) {
   return value
-    ? new Date(value).toLocaleDateString("en-AU", {
-        month: "long",
-        year: "numeric",
-      })
+    ? new Date(value).toLocaleDateString("en-AU", { month: "long", year: "numeric" })
     : null;
 }
 
@@ -69,17 +60,19 @@ export default async function DirectoryPage({
     .from("businesses")
     .select(
       "id, slug, name, suburb, phone, address, description, listing_type, last_checked_at, updated_at, categories(name), ownership_tiers(id, name)",
-      { count: "exact" },
+      { count: "exact" }
     )
     .eq("town_id", town.id)
     .eq("status", "published");
 
   if (q) {
     // "mechanic" should also find everything in the Mechanic category.
+    // Accents and capitals don't matter: "cafe" finds "Café".
+    const plain = plainText(q);
     const matchingCategories = (categories ?? [])
-      .filter((c) => c.name.toLowerCase().includes(q.toLowerCase()))
+      .filter((c) => plainText(c.name).includes(plain))
       .map((c) => c.id);
-    const conditions = [`name.ilike.%${q}%`, `description.ilike.%${q}%`];
+    const conditions = [`search_text.ilike.%${plain}%`];
     if (matchingCategories.length > 0) {
       conditions.push(`category_id.in.(${matchingCategories.join(",")})`);
     }
@@ -90,11 +83,7 @@ export default async function DirectoryPage({
   if (ownerOnly) query = query.eq("listing_type", "owner_approved");
 
   const from = (page - 1) * PAGE_SIZE;
-  const {
-    data: listings,
-    count,
-    error,
-  } = await query
+  const { data: listings, count, error } = await query
     .order("listing_type", { ascending: false }) // owner approved first
     .order("name")
     .range(from, from + PAGE_SIZE - 1);
@@ -121,9 +110,7 @@ export default async function DirectoryPage({
       <section className="space-y-4">
         <div>
           <h1 className="text-3xl font-bold text-[#1A3A5C]">Find it local</h1>
-          <p className="text-[#8A857A]">
-            When you need to ask around in {town.name}.
-          </p>
+          <p className="text-[#8A857A]">When you need to ask around in {town.name}.</p>
         </div>
 
         <form
@@ -162,17 +149,10 @@ export default async function DirectoryPage({
             ))}
           </select>
           <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="owner"
-              value="1"
-              defaultChecked={ownerOnly}
-            />
-            ◎ Owner approved only
+            <input type="checkbox" name="owner" value="1" defaultChecked={ownerOnly} />◎ Owner
+            approved only
           </label>
-          <button className="rounded-md bg-[#1A3A5C] px-5 py-2 font-medium text-white">
-            Search
-          </button>
+          <button className="rounded-md bg-[#1A3A5C] px-5 py-2 font-medium text-white">Search</button>
         </form>
       </section>
 
@@ -191,15 +171,11 @@ export default async function DirectoryPage({
       </div>
 
       {error ? (
-        <p className="text-[#9C4A2A]">
-          Something went wrong loading listings. Try again shortly.
-        </p>
+        <p className="text-[#9C4A2A]">Something went wrong loading listings. Try again shortly.</p>
       ) : total === 0 ? (
         <div className="rounded-xl border border-dashed border-[#8A857A]/50 bg-white p-10 text-center">
           <p className="font-medium">Nothing matches that yet.</p>
-          <p className="text-sm text-[#8A857A]">
-            Try a different word, or clear the filters.
-          </p>
+          <p className="text-sm text-[#8A857A]">Try a different word, or clear the filters.</p>
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -219,9 +195,7 @@ export default async function DirectoryPage({
                   <div>
                     <h2 className="font-semibold">{b.name}</h2>
                     <p className="text-sm text-[#8A857A]">
-                      {[b.categories?.name, b.suburb]
-                        .filter(Boolean)
-                        .join(" · ")}
+                      {[b.categories?.name, b.suburb].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                 </div>
@@ -235,13 +209,9 @@ export default async function DirectoryPage({
                   <p className="text-sm text-[#8A857A]">Community listing</p>
                 )}
 
-                {b.description && (
-                  <p className="line-clamp-2 text-sm">{b.description}</p>
-                )}
+                {b.description && <p className="line-clamp-2 text-sm">{b.description}</p>}
                 {!owner && (b.phone || b.address) && (
-                  <p className="text-sm">
-                    {[b.phone, b.address].filter(Boolean).join(" · ")}
-                  </p>
+                  <p className="text-sm">{[b.phone, b.address].filter(Boolean).join(" · ")}</p>
                 )}
 
                 <p className="mt-auto text-xs text-[#8A857A]">
@@ -256,31 +226,7 @@ export default async function DirectoryPage({
       )}
 
       {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between text-sm">
-          <span>
-            Page {page} of {totalPages}
-          </span>
-          <div className="flex gap-2">
-            {page > 1 && (
-              <Link
-                href={href(page - 1)}
-                className="rounded-md border border-[#8A857A]/50 bg-white px-3 py-1"
-              >
-                Previous
-              </Link>
-            )}
-            {page < totalPages && (
-              <Link
-                href={href(page + 1)}
-                className="rounded-md border border-[#8A857A]/50 bg-white px-3 py-1"
-              >
-                Next
-              </Link>
-            )}
-          </div>
-        </div>
-      )}
+      <Pagination page={page} totalPages={totalPages} href={href} />
     </div>
   );
 }
