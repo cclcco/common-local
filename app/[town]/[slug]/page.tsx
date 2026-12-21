@@ -19,7 +19,7 @@ const getListing = cache(async (townSlug: string, slug: string) => {
   const { data } = await supabase
     .from("businesses")
     .select(
-      "id, name, slug, suburb, other_suburbs, other_locations, address, phone, email, website, facebook_url, instagram_url, description, hours, listing_type, last_checked_at, updated_at, categories(name, slug), ownership_tiers(id, name, description)"
+      "id, name, legal_name, abn, slug, suburb, other_suburbs, other_locations, address, phone, email, website, facebook_url, instagram_url, description, hours, listing_type, last_checked_at, updated_at, categories(name, slug), ownership_tiers(id, name, description)"
     )
     .eq("town_id", town.id)
     .eq("slug", slug)
@@ -28,6 +28,11 @@ const getListing = cache(async (townSlug: string, slug: string) => {
 
   return data ? { town, listing: data } : null;
 });
+
+// "51824753556" -> "51 824 753 556", the way the ABR shows it.
+function formatAbn(abn: string) {
+  return abn.replace(/^(\d{2})(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3 $4");
+}
 
 function monthYear(value: string | null) {
   return value
@@ -119,6 +124,28 @@ export default async function ListingPage({
     });
   }
   if (b.categories) rows.push({ label: "Category", value: b.categories.name, note: "Set by Common Local" });
+  rows.push(
+    b.abn
+      ? {
+          label: "ABN",
+          value: (
+            <a
+              href={`https://abr.business.gov.au/ABN/View?abn=${b.abn}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline"
+            >
+              {formatAbn(b.abn)}
+            </a>
+          ),
+          note: "Check it on the government's ABN Lookup",
+        }
+      : {
+          label: "ABN",
+          value: "ABN not listed",
+          note: "Not every business needs an ABN. Some very small businesses don't have one.",
+        }
+  );
   rows.push({ label: "Hours", value: b.hours ?? "Not known" });
   if (b.email) rows.push({ label: "Email", value: <a href={`mailto:${b.email}`} className="underline">{b.email}</a> });
   for (const [label, url] of [
@@ -143,6 +170,7 @@ export default async function ListingPage({
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
     name: b.name,
+    legalName: b.legal_name ?? undefined,
     description: b.description ?? undefined,
     telephone: b.phone ?? undefined,
     url: b.website ?? undefined,
@@ -203,6 +231,7 @@ export default async function ListingPage({
             </div>
             <div>
               <h1 className="text-2xl font-bold">{b.name}</h1>
+              {b.legal_name && <p className="text-sm text-[#8A857A]">Legal name: {b.legal_name}</p>}
               <p className="text-[#8A857A]">{[b.categories?.name, placeLine(b) || where].filter(Boolean).join(" · ")}</p>
               <p className="mt-1 text-sm">
                 {owner ? (

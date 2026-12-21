@@ -4,6 +4,7 @@ import { splitPlaces } from "@/lib/locations";
 // The columns of the Common Local listing capture sheet, in order.
 export const CSV_HEADERS = [
   "name",
+  "legal_name",
   "category",
   "suburb",
   "other_suburbs",
@@ -38,6 +39,7 @@ export type Lookups = {
 // A row that passed every check, ready to insert into businesses.
 export type CleanListing = {
   name: string;
+  legal_name: string | null;
   category_id: string;
   suburb: string;
   postcode_id: string;
@@ -136,6 +138,10 @@ export function validateRow(
   if (!name) errors.push("Name is missing");
   else if (name.length > 120) errors.push("Name is longer than 120 characters");
 
+  // name is the trading name. legal_name is only kept when it's different.
+  const legalName = get("legal_name");
+  if (legalName.length > 160) errors.push("Legal name is longer than 160 characters");
+
   const category = get("category");
   const categoryId = lookups.categories.get(category.toLowerCase());
   if (!category) errors.push("Category is missing");
@@ -224,6 +230,7 @@ export function validateRow(
     errors,
     listing: {
       name,
+      legal_name: legalName && normaliseName(legalName) !== normaliseName(name) ? legalName : null,
       category_id: categoryId,
       suburb: suburb.suburb,
       postcode_id: suburb.postcodeId,
@@ -272,6 +279,7 @@ export type PreviewRow = {
 export type ExistingListing = {
   id: string;
   name: string;
+  legal_name?: string | null;
   slug: string;
   phone: string | null;
   abn: string | null;
@@ -297,6 +305,7 @@ export function planImport(rows: CsvRow[], lookups: Lookups, existing: ExistingL
     if (b.phone) byPhone.set(normalisePhone(b.phone), b);
     if (b.abn) byAbn.set(b.abn, b);
     byName.set(normaliseName(b.name), b);
+    if (b.legal_name) byName.set(normaliseName(b.legal_name), b);
     slugs.add(b.slug);
   }
 
@@ -338,7 +347,9 @@ export function planImport(rows: CsvRow[], lookups: Lookups, existing: ExistingL
     const messages: string[] = [];
     const phoneMatch = phone ? byPhone.get(phone) : undefined;
     const abnMatch = listing.abn ? byAbn.get(listing.abn) : undefined;
-    const nameMatch = byName.get(name);
+    // Either name of the new row against either name of existing listings.
+    const nameMatch =
+      byName.get(name) ?? (listing.legal_name ? byName.get(normaliseName(listing.legal_name)) : undefined);
     if (phoneMatch) messages.push(`Same phone as "${phoneMatch.name}"`);
     if (abnMatch) messages.push(`Same ABN as "${abnMatch.name}"`);
     if (nameMatch) messages.push(`Similar name to "${nameMatch.name}"`);
